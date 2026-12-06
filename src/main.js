@@ -228,127 +228,32 @@ function effectDisco(ctx, w, h, t) {
     ctx.fill();
   }
 
-  drawDiscoBall(ctx, w, h, t);
+  drawDiscoBall(ctx, w, h);
 }
 
-// Mirror ball: bola cermin dengan tali, gradien, facet kisi, kilau berputar,
-// dan highlight spekular. Ukuran memakai min(w, h) supaya dijamin bulat.
-function drawDiscoBall(ctx, w, h, t) {
-  const r = Math.max(30, Math.round(Math.min(w, h) * 0.055));
-  const sway = Math.sin(t * 1.3) * r * 0.12;
-  const cx = w / 2 + sway;
-  const cy = r + Math.round(h * 0.03) + 6;
+// Bola disko sederhana seperti repo izmaa: satu lingkaran abu terang dengan
+// 8 titik warna acak. Radius diskalakan dari frame 480p dan memakai min(w, h)
+// supaya selalu bulat (tidak lonjong) di rasio apa pun.
+function drawDiscoBall(ctx, w, h) {
+  const r = Math.max(16, Math.round((Math.min(w, h) / 480) * 30));
+  const cx = Math.round(w / 2);
+  const cy = Math.round((h / 480) * 40);
 
-  // tali gantungan
-  ctx.strokeStyle = "rgba(220, 225, 240, 0.55)";
-  ctx.lineWidth = Math.max(1, r * 0.05);
-  ctx.beginPath();
-  ctx.moveTo(w / 2, 0);
-  ctx.lineTo(cx, cy - r);
-  ctx.stroke();
-
-  // glow lembut di belakang bola
-  const glow = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.5);
-  glow.addColorStop(0, "rgba(180, 200, 255, 0.28)");
-  glow.addColorStop(1, "rgba(180, 200, 255, 0)");
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * 1.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // bola dasar dengan gradien dari kiri-atas
-  const ball = ctx.createRadialGradient(
-    cx - r * 0.38,
-    cy - r * 0.42,
-    r * 0.08,
-    cx,
-    cy,
-    r * 1.05,
-  );
-  ball.addColorStop(0, "#ffffff");
-  ball.addColorStop(0.35, "#dbe2f2");
-  ball.addColorStop(0.7, "#9aa4bd");
-  ball.addColorStop(1, "#464e63");
+  ctx.fillStyle = "rgb(230, 230, 230)";
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = ball;
   ctx.fill();
 
-  // facet cermin, di-clip ke dalam lingkaran
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
-
-  ctx.lineWidth = Math.max(0.6, r * 0.015);
-  ctx.strokeStyle = "rgba(40, 48, 70, 0.35)";
-
-  // garis lintang
-  const latSteps = 6;
-  for (let i = 1; i < latSteps; i++) {
-    const dy = -r + (2 * r * i) / latSteps;
-    const rx = Math.sqrt(Math.max(0, r * r - dy * dy));
+  const dotR = Math.max(1.5, (r / 30) * 3);
+  const spread = (r / 30) * 24;
+  for (let i = 0; i < 8; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = Math.random() * spread;
+    ctx.fillStyle = `rgb(${randInt(0, 255)}, ${randInt(0, 255)}, ${randInt(0, 255)})`;
     ctx.beginPath();
-    ctx.ellipse(cx, cy + dy, rx, Math.max(1.5, r * 0.06), 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // garis bujur (berputar pelan)
-  const lonSteps = 8;
-  for (let i = 0; i < lonSteps; i++) {
-    const phase = (i / lonSteps) * Math.PI + t * 0.35;
-    const rx = Math.abs(Math.cos(phase)) * r;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, Math.max(1, rx), r, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // kilau warna ala pantulan cermin
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + t * 0.6;
-    const rr = r * (0.25 + (0.62 * ((i * 37) % 100)) / 100);
-    const gx = cx + Math.cos(a) * rr;
-    const gy = cy + Math.sin(a) * rr;
-    const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 3 + i * 1.7));
-    ctx.fillStyle = `hsla(${(i * 47 + t * 60) % 360}, 100%, 72%, ${0.5 * tw})`;
-    ctx.beginPath();
-    ctx.arc(gx, gy, Math.max(1.5, r * 0.05), 0, Math.PI * 2);
+    ctx.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, dotR, 0, Math.PI * 2);
     ctx.fill();
   }
-
-  // highlight spekular
-  const spec = ctx.createRadialGradient(
-    cx - r * 0.4,
-    cy - r * 0.45,
-    0,
-    cx - r * 0.4,
-    cy - r * 0.45,
-    r * 0.55,
-  );
-  spec.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-  spec.addColorStop(0.4, "rgba(255, 255, 255, 0.35)");
-  spec.addColorStop(1, "rgba(255, 255, 255, 0)");
-  ctx.fillStyle = spec;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
-
-  // rim terang
-  ctx.lineWidth = Math.max(1.5, r * 0.04);
-  ctx.strokeStyle = "rgba(230, 238, 255, 0.75)";
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // mount kecil di atas bola
-  const capW = r * 0.5;
-  const capH = r * 0.22;
-  ctx.fillStyle = "#5a637a";
-  ctx.beginPath();
-  ctx.roundRect(cx - capW / 2, cy - r - capH / 2, capW, capH, capH / 2);
-  ctx.fill();
 }
 
 function randInt(min, max) {
