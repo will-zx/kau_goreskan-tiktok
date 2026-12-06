@@ -98,12 +98,13 @@ function detectGesture(hands, w, h) {
 const rainDrops = [];
 const hearts = [];
 let rainSpawn = 0;
+const RAIN_RATE = 15 * 60;
+const MAX_RAIN_DROPS = 650;
 
 let cloud = null;
 let cloudStartT = 0;
 const CLOUD_DROP_SECONDS = 0.35;
-// Berdasarkan batas alpha terang awan: bagian terlihat berakhir sekitar 94.5%.
-const CLOUD_BOTTOM_RATIO = 0.945;
+let cloudBottomRows = null;
 
 // Awan dari aset gambar (bukan digambar ulang), dipentangkan selebar layar.
 const cloudImage = new Image();
@@ -113,10 +114,41 @@ cloudImage.onerror = () => console.warn("Gagal memuat /effects/cloud.png");
 
 let loveSpawn = 0;
 
+function getCloudBottomRows() {
+  if (cloudBottomRows || !cloudImage.complete || !cloudImage.naturalWidth) {
+    return cloudBottomRows;
+  }
+
+  // Baca alpha aset asli. Batas bawah awan berbeda untuk setiap kolom,
+  // jadi satu garis emitter datar selalu meninggalkan celah pada bagian
+  // siluet yang lebih tinggi.
+  const mask = document.createElement("canvas");
+  mask.width = cloudImage.naturalWidth;
+  mask.height = cloudImage.naturalHeight;
+  const maskCtx = mask.getContext("2d", { willReadFrequently: true });
+  maskCtx.drawImage(cloudImage, 0, 0);
+  const { data } = maskCtx.getImageData(0, 0, mask.width, mask.height);
+  const rows = new Int16Array(mask.width);
+  rows.fill(-1);
+
+  for (let x = 0; x < mask.width; x++) {
+    for (let y = mask.height - 1; y >= 0; y--) {
+      if (data[(y * mask.width + x) * 4 + 3] >= 32) {
+        rows[x] = y;
+        break;
+      }
+    }
+  }
+
+  cloudBottomRows = rows;
+  return rows;
+}
+
 function initCloud(w, h, t) {
   const cw = w * 1.04;
   const ch = Math.min(h * 0.2, w * 0.16);
   const restTop = -ch * 0.03;
+  getCloudBottomRows();
 
   cloud = {
     cx: w / 2,
@@ -124,7 +156,7 @@ function initCloud(w, h, t) {
     ch,
     restTop,
     curTop: restTop,
-    curBottom: restTop + ch * CLOUD_BOTTOM_RATIO,
+    curBottom: restTop + ch,
     // Mulai sepenuhnya di atas layar, lalu turun cepat saat hujan muncul.
     startOffset: -(restTop + ch),
   };
@@ -140,16 +172,46 @@ function drawCloud(ctx, c) {
   ctx.restore();
 }
 
-function spawnRainDrop(w, h, scale) {
-  if (!cloud || cloud.curBottom <= 0 || rainDrops.length >= 300) return;
+function spawnRainDrop(w, h, scale, age, eventTime) {
+  if (!cloud || cloud.curBottom <= 0 || rainDrops.length >= MAX_RAIN_DROPS) return;
+  const bottomRows = getCloudBottomRows();
+  if (!bottomRows) return;
+
+  // Spawn hanya pada kolom yang benar-benar punya awan, lalu cari siluet
+  // lokal. Pakai batas konservatif tetangga ±2 kolom agar ketebalan stroke
+  // diagonal tidak lolos dari tepi awan karena anti-aliasing.
+  const x = w * 0.08 + Math.random() * w * 0.84;
+  const imageX = Math.floor(
+    ((x - (cloud.cx - cloud.cw / 2)) / cloud.cw) * cloudImage.naturalWidth,
+  );
+  let bottomRow = Infinity;
+  for (let offset = -2; offset <= 2; offset++) {
+    const ix = Math.max(0, Math.min(bottomRows.length - 1, imageX + offset));
+    if (bottomRows[ix] >= 0) bottomRow = Math.min(bottomRow, bottomRows[ix]);
+  }
+  if (!Number.isFinite(bottomRow)) return;
+
+  const eventProgress = Math.max(
+    0,
+    Math.min(1, (eventTime - cloudStartT) / CLOUD_DROP_SECONDS),
+  );
+  const eventEased = 1 - (1 - eventProgress) ** 3;
+  const eventCloudTop =
+    cloud.restTop + cloud.startOffset * (1 - eventEased);
+  const localBottom =
+    eventCloudTop + ((bottomRow + 1) / cloudImage.naturalHeight) * cloud.ch;
+  const overlap = Math.max(1.5, (cloud.ch / cloudImage.naturalHeight) * 1.5);
+  const startY = localBottom - overlap;
+  if (startY <= 0) return;
+  const speed = randInt(18, 35) * 60 * scale;
 
   rainDrops.push({
-    // Batasi ke footprint awan yang terlihat; PNG punya fade transparan
-    // beberapa persen di kedua sisi.
-    x: w * 0.08 + Math.random() * w * 0.84,
-    // Sedikit overlap agar anti-aliasing PNG tidak menciptakan celah.
-    y: cloud.curBottom - Math.max(1, 2 * scale) + Math.random() * 2 * scale,
-    speed: randInt(18, 35) * 60 * scale,
+    x,
+    // Mulai sedikit di dalam siluet supaya PNG menutupi pangkal garis.
+    // `age` mengisi posisi di antara frame pada mobile ber-FPS rendah.
+    y: startY + Math.random() * overlap * 0.2 + speed * age,
+    speed,
+    age,
     len: Math.max(10, randInt(15, 32) * scale),
   });
 }
@@ -161,9 +223,7 @@ function effectRain(ctx, w, h, t, dt) {
   const eased = 1 - (1 - progress) ** 3;
 
   cloud.curTop = cloud.restTop + cloud.startOffset * (1 - eased);
-  // Emitter berada dekat tepi bawah aset agar tidak ada celah visual
-  // antara awan dan garis hujan, terutama pada skala mobile.
-  cloud.curBottom = cloud.curTop + cloud.ch * CLOUD_BOTTOM_RATIO;
+  cloud.curBottom = cloud.curTop + cloud.ch;
 
   // tint: addWeighted(frame, 0.7, tint BGR(80,40,20), 0.3)
   ctx.fillStyle = "rgba(20, 40, 80, 0.3)";
@@ -175,12 +235,17 @@ function effectRain(ctx, w, h, t, dt) {
     d.x -= 0.4 * 60 * dt;
   }
 
-  // Spawn setelah update supaya drop baru langsung terlihat menyentuh
-  // dasar awan, bukan sudah bergeser satu langkah saat pertama digambar.
-  rainSpawn += 15 * 60 * dt;
-  while (rainSpawn >= 1) {
-    rainSpawn -= 1;
-    spawnRainDrop(w, h, scale);
+  // Spawn rate akumulatif. Pada FPS rendah, semua event yang terlewat
+  // tetap disimulasikan pada waktu lahir masing-masing, bukan ditumpuk di
+  // satu garis lalu dipindah bersama-sama pada frame berikutnya.
+  const previousSpawn = rainSpawn;
+  const accumulated = previousSpawn + RAIN_RATE * dt;
+  const spawnCount = Math.floor(accumulated);
+  rainSpawn = accumulated - spawnCount;
+  for (let i = 0; i < spawnCount; i++) {
+    const eventTimeInFrame = (i + 1 - previousSpawn) / RAIN_RATE;
+    const age = Math.max(0, dt - eventTimeInFrame);
+    spawnRainDrop(w, h, scale, age, t - age);
   }
 
   ctx.strokeStyle = "rgb(160, 210, 255)"; // BGR(255,210,160)
