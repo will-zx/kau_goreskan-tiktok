@@ -102,6 +102,8 @@ let rainSpawn = 0;
 let cloud = null;
 let cloudStartT = 0;
 const CLOUD_DROP_SECONDS = 0.35;
+// Berdasarkan batas alpha terang awan: bagian terlihat berakhir sekitar 94.5%.
+const CLOUD_BOTTOM_RATIO = 0.945;
 
 // Awan dari aset gambar (bukan digambar ulang), dipentangkan selebar layar.
 const cloudImage = new Image();
@@ -122,7 +124,7 @@ function initCloud(w, h, t) {
     ch,
     restTop,
     curTop: restTop,
-    curBottom: restTop + ch * 0.96,
+    curBottom: restTop + ch * CLOUD_BOTTOM_RATIO,
     // Mulai sepenuhnya di atas layar, lalu turun cepat saat hujan muncul.
     startOffset: -(restTop + ch),
   };
@@ -142,8 +144,11 @@ function spawnRainDrop(w, h, scale) {
   if (!cloud || cloud.curBottom <= 0 || rainDrops.length >= 300) return;
 
   rainDrops.push({
-    x: w * 0.02 + Math.random() * w * 0.96,
-    y: cloud.curBottom + Math.random() * 4 * scale,
+    // Batasi ke footprint awan yang terlihat; PNG punya fade transparan
+    // beberapa persen di kedua sisi.
+    x: w * 0.08 + Math.random() * w * 0.84,
+    // Sedikit overlap agar anti-aliasing PNG tidak menciptakan celah.
+    y: cloud.curBottom - Math.max(1, 2 * scale) + Math.random() * 2 * scale,
     speed: randInt(18, 35) * 60 * scale,
     len: Math.max(10, randInt(15, 32) * scale),
   });
@@ -158,7 +163,7 @@ function effectRain(ctx, w, h, t, dt) {
   cloud.curTop = cloud.restTop + cloud.startOffset * (1 - eased);
   // Emitter berada dekat tepi bawah aset agar tidak ada celah visual
   // antara awan dan garis hujan, terutama pada skala mobile.
-  cloud.curBottom = cloud.curTop + cloud.ch * 0.92;
+  cloud.curBottom = cloud.curTop + cloud.ch * CLOUD_BOTTOM_RATIO;
 
   // tint: addWeighted(frame, 0.7, tint BGR(80,40,20), 0.3)
   ctx.fillStyle = "rgba(20, 40, 80, 0.3)";
