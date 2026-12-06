@@ -35,26 +35,6 @@ body {
   gap: 20px;
 }
 
-.hero h1 {
-  margin: 0 0 6px;
-  font-size: clamp(1.5rem, 4vw, 2.2rem);
-  letter-spacing: -0.02em;
-}
-
-.hero h1 span {
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.tagline {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.95rem;
-  max-width: 60ch;
-}
-
 .stage {
   position: relative;
   width: 100%;
@@ -198,12 +178,8 @@ body {
   text-align: center;
 }
 
-.footer code {
-  color: #cfcfe8;
-  background: var(--bg-soft);
-  border: 1px solid var(--line);
-  padding: 1px 5px;
-  border-radius: 6px;
+.footer .heart {
+  color: var(--accent);
 }
 
 @media (max-width: 640px) {
