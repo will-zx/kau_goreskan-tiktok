@@ -458,6 +458,10 @@ async function startCamera() {
     canvas.width = video.videoWidth || 1280;
     canvas.height = video.videoHeight || 720;
     stage.style.aspectRatio = `${canvas.width} / ${canvas.height}`;
+    document.documentElement.style.setProperty(
+      "--stage-ar",
+      (canvas.width / canvas.height).toFixed(4),
+    );
 
     await ensureModel();
 
