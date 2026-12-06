@@ -16,13 +16,6 @@ const HAND_CONNECTIONS = [
   [0, 17],
 ];
 
-const LABELS = {
-  rain: "Jempol ke bawah -> HUJAN",
-  love: "Love -> LOVE",
-  disco: "Rock -> DISKO",
-};
-const IDLE_LABEL = "Tunjukkan gestur: jempol bawah / love / rock";
-
 // ---------------------------------------------------------------------------
 // Geometri tangan (port 1:1 dari Python)
 // Catatan: koordinat x dibalik agar cocok dengan video yang di-mirror via CSS.
@@ -225,21 +218,127 @@ function effectDisco(ctx, w, h, t) {
     ctx.fill();
   }
 
-  // bola disko
-  const ballSize = Math.max(24, Math.round(h * 0.042));
-  const cy = ballSize + 10;
+  drawDiscoBall(ctx, w, h, t);
+}
+
+// Mirror ball: bola cermin dengan tali, gradien, facet kisi, kilau berputar,
+// dan highlight spekular. Ukuran memakai min(w, h) supaya dijamin bulat.
+function drawDiscoBall(ctx, w, h, t) {
+  const r = Math.max(30, Math.round(Math.min(w, h) * 0.055));
+  const sway = Math.sin(t * 1.3) * r * 0.12;
+  const cx = w / 2 + sway;
+  const cy = r + Math.round(h * 0.03) + 6;
+
+  // tali gantungan
+  ctx.strokeStyle = "rgba(220, 225, 240, 0.55)";
+  ctx.lineWidth = Math.max(1, r * 0.05);
   ctx.beginPath();
-  ctx.arc(w / 2, cy, ballSize, 0, Math.PI * 2);
-  ctx.fillStyle = "#e6e6e6";
+  ctx.moveTo(w / 2, 0);
+  ctx.lineTo(cx, cy - r);
+  ctx.stroke();
+
+  // glow lembut di belakang bola
+  const glow = ctx.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * 1.5);
+  glow.addColorStop(0, "rgba(180, 200, 255, 0.28)");
+  glow.addColorStop(1, "rgba(180, 200, 255, 0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 1.5, 0, Math.PI * 2);
   ctx.fill();
-  for (let i = 0; i < 8; i++) {
-    const a = Math.random() * 6.28;
-    const rr = Math.random() * (ballSize * 0.8);
+
+  // bola dasar dengan gradien dari kiri-atas
+  const ball = ctx.createRadialGradient(
+    cx - r * 0.38,
+    cy - r * 0.42,
+    r * 0.08,
+    cx,
+    cy,
+    r * 1.05,
+  );
+  ball.addColorStop(0, "#ffffff");
+  ball.addColorStop(0.35, "#dbe2f2");
+  ball.addColorStop(0.7, "#9aa4bd");
+  ball.addColorStop(1, "#464e63");
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = ball;
+  ctx.fill();
+
+  // facet cermin, di-clip ke dalam lingkaran
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+
+  ctx.lineWidth = Math.max(0.6, r * 0.015);
+  ctx.strokeStyle = "rgba(40, 48, 70, 0.35)";
+
+  // garis lintang
+  const latSteps = 6;
+  for (let i = 1; i < latSteps; i++) {
+    const dy = -r + (2 * r * i) / latSteps;
+    const rx = Math.sqrt(Math.max(0, r * r - dy * dy));
     ctx.beginPath();
-    ctx.arc(w / 2 + Math.cos(a) * rr, cy + Math.sin(a) * rr, 3, 0, Math.PI * 2);
-    ctx.fillStyle = `hsl(${Math.random() * 360}, 100%, 55%)`;
+    ctx.ellipse(cx, cy + dy, rx, Math.max(1.5, r * 0.06), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // garis bujur (berputar pelan)
+  const lonSteps = 8;
+  for (let i = 0; i < lonSteps; i++) {
+    const phase = (i / lonSteps) * Math.PI + t * 0.35;
+    const rx = Math.abs(Math.cos(phase)) * r;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, Math.max(1, rx), r, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // kilau warna ala pantulan cermin
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + t * 0.6;
+    const rr = r * (0.25 + (0.62 * ((i * 37) % 100)) / 100);
+    const gx = cx + Math.cos(a) * rr;
+    const gy = cy + Math.sin(a) * rr;
+    const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 3 + i * 1.7));
+    ctx.fillStyle = `hsla(${(i * 47 + t * 60) % 360}, 100%, 72%, ${0.5 * tw})`;
+    ctx.beginPath();
+    ctx.arc(gx, gy, Math.max(1.5, r * 0.05), 0, Math.PI * 2);
     ctx.fill();
   }
+
+  // highlight spekular
+  const spec = ctx.createRadialGradient(
+    cx - r * 0.4,
+    cy - r * 0.45,
+    0,
+    cx - r * 0.4,
+    cy - r * 0.45,
+    r * 0.55,
+  );
+  spec.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+  spec.addColorStop(0.4, "rgba(255, 255, 255, 0.35)");
+  spec.addColorStop(1, "rgba(255, 255, 255, 0)");
+  ctx.fillStyle = spec;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  // rim terang
+  ctx.lineWidth = Math.max(1.5, r * 0.04);
+  ctx.strokeStyle = "rgba(230, 238, 255, 0.75)";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // mount kecil di atas bola
+  const capW = r * 0.5;
+  const capH = r * 0.22;
+  ctx.fillStyle = "#5a637a";
+  ctx.beginPath();
+  ctx.roundRect(cx - capW / 2, cy - r - capH / 2, capW, capH, capH / 2);
+  ctx.fill();
 }
 
 function randInt(min, max) {
@@ -270,19 +369,6 @@ function drawHand(ctx, lm, w, h) {
   }
 }
 
-function drawLabel(ctx, text, w, h) {
-  const fontSize = Math.max(18, Math.round(h * 0.042));
-  const x = 15;
-  const y = h - 20;
-  ctx.font = `600 ${fontSize}px system-ui, sans-serif`;
-  ctx.textBaseline = "alphabetic";
-  ctx.lineWidth = Math.max(4, Math.round(fontSize * 0.22));
-  ctx.strokeStyle = "rgba(0,0,0,0.9)";
-  ctx.strokeText(text, x, y);
-  ctx.fillStyle = "#fff";
-  ctx.fillText(text, x, y);
-}
-
 // ---------------------------------------------------------------------------
 // Aplikasi
 // ---------------------------------------------------------------------------
@@ -290,6 +376,7 @@ function drawLabel(ctx, text, w, h) {
 const video = document.getElementById("video");
 const canvas = document.getElementById("overlay");
 const ctx = canvas.getContext("2d");
+const stage = document.getElementById("stage");
 const startScreen = document.getElementById("startScreen");
 const startBtn = document.getElementById("startBtn");
 const startHint = document.getElementById("startHint");
@@ -301,7 +388,6 @@ let modelPromise = null;
 let running = false;
 let rafId = 0;
 let lastVideoTime = -1;
-let lastT = 0;
 let lastResult = { landmarks: [] };
 let frameTimes = [];
 const history = [];
@@ -371,6 +457,7 @@ async function startCamera() {
 
     canvas.width = video.videoWidth || 1280;
     canvas.height = video.videoHeight || 720;
+    stage.style.aspectRatio = `${canvas.width} / ${canvas.height}`;
 
     await ensureModel();
 
@@ -443,7 +530,6 @@ function loop(nowMs) {
   }
 
   for (const lm of hands) drawHand(ctx, lm, w, h);
-  drawLabel(ctx, stable ? LABELS[stable] : IDLE_LABEL, w, h);
 
   // 4. FPS
   frameTimes.push(nowMs);
