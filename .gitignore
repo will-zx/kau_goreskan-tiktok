@@ -1,0 +1,6 @@
+node_modules/
+dist/
+public/wasm/
+.wrangler/
+.DS_Store
+*.log

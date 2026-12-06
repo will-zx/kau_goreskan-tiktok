@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0b12" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230b0b12'/%3E%3Ctext x='50' y='68' font-size='58' text-anchor='middle'%3E%F0%9F%91%8B%3C/text%3E%3C/svg%3E"
+    />
+    <title>Kau Goreskan — Gesture Effects</title>
+    <meta
+      name="description"
+      content="Efek gestur tangan real-time di browser: jempol ke bawah = hujan, love = hati, rock = disko. Berjalan sepenuhnya di perangkatmu."
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="hero">
+        <h1>Kau Goreskan <span>Gesture Effects</span></h1>
+        <p class="tagline">
+          Tunjukkan gestur ke kamera. Semua diproses di perangkatmu — video tidak
+          diunggah ke mana pun.
+        </p>
+      </header>
+
+      <section class="stage" id="stage">
+        <video id="video" playsinline muted autoplay></video>
+        <canvas id="overlay"></canvas>
+
+        <div class="hud" id="hud">
+          <span class="pill" id="fps">— fps</span>
+          <span class="pill" id="status">Menyiapkan…</span>
+        </div>
+
+        <div class="start-screen" id="startScreen">
+          <div class="start-card">
+            <h2>Siap?</h2>
+            <p>
+              Izinkan akses kamera, lalu tunjukkan salah satu gestur:
+            </p>
+            <ul class="gestures">
+              <li><span class="emoji">👍</span> Jempol ke bawah → <b>Hujan</b></li>
+              <li><span class="emoji">🫶</span> Love / finger heart → <b>Hati</b></li>
+              <li><span class="emoji">🤘</span> Rock → <b>Disko</b></li>
+            </ul>
+            <button id="startBtn" type="button">Mulai Kamera</button>
+            <p class="hint" id="startHint"></p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span
+          >Port web dari proyek Python <code>Trend-tiktok</code> · MediaPipe
+          Tasks Vision (WASM)</span
+        >
+      </footer>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
