@@ -144,7 +144,7 @@ function spawnRainDrop(w, h, scale) {
   rainDrops.push({
     x: w * 0.02 + Math.random() * w * 0.96,
     y: cloud.curBottom + Math.random() * 4 * scale,
-    speed: randInt(18, 35) * scale,
+    speed: randInt(18, 35) * 60 * scale,
     len: Math.max(10, randInt(15, 32) * scale),
   });
 }
@@ -164,7 +164,7 @@ function effectRain(ctx, w, h, t, dt) {
   ctx.fillRect(0, 0, w, h);
 
   const scale = h / 720;
-  rainSpawn += 15 * dt;
+  rainSpawn += 15 * 60 * dt;
   while (rainSpawn >= 1) {
     rainSpawn -= 1;
     spawnRainDrop(w, h, scale);
@@ -175,7 +175,7 @@ function effectRain(ctx, w, h, t, dt) {
   ctx.beginPath();
   for (const d of rainDrops) {
     d.y += d.speed * dt;
-    d.x -= 0.4 * dt;
+    d.x -= 0.4 * 60 * dt;
     ctx.moveTo(d.x, d.y);
     ctx.lineTo(d.x + 3, d.y + d.len);
   }
@@ -220,7 +220,7 @@ function effectLove(ctx, w, h, t, dt) {
   ctx.fillRect(0, 0, w, h);
 
   const scale = h / 720;
-  loveSpawn += 2 * dt;
+  loveSpawn += 2 * 60 * dt;
   while (loveSpawn >= 1) {
     loveSpawn -= 1;
     if (hearts.length >= 200) continue;
@@ -228,7 +228,7 @@ function effectLove(ctx, w, h, t, dt) {
       x: Math.random() * w,
       y: h + 30,
       size: Math.max(10, Math.round(randInt(18, 50) * scale)),
-      speed: (3.2 + Math.random() * 3.2) * scale,
+      speed: (3.2 + Math.random() * 3.2) * 60 * scale,
       phase: Math.random() * 6.28,
       color: HEART_COLORS[(Math.random() * HEART_COLORS.length) | 0],
     });
@@ -510,8 +510,10 @@ function loop(nowMs) {
 
   const rawDt = prevFrameMs ? nowMs - prevFrameMs : 1000 / 60;
   prevFrameMs = nowMs;
-  // Normalisasi ke 60 fps, dibatasi agar tidak meloncat setelah tab disembunyikan.
-  const dt = Math.min(Math.max(rawDt / (1000 / 60), 0.25), 3);
+  // Semua efek bergerak berdasarkan detik nyata, bukan jumlah frame.
+  // Clamp maksimum mencegah lompatan besar ketika tab kembali aktif,
+  // tetapi tetap membuat animasi mobile konsisten dengan desktop.
+  const dt = Math.min(Math.max(rawDt / 1000, 1 / 240), 0.25);
 
   // 1. Deteksi
   if (video.readyState >= 2) {
