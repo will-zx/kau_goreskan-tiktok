@@ -97,18 +97,24 @@ function detectGesture(hands, w, h) {
 
 const rainDrops = [];
 const hearts = [];
+let rainSpawn = 0;
+let loveSpawn = 0;
 
-function effectRain(ctx, w, h) {
+function effectRain(ctx, w, h, dt) {
   // tint: addWeighted(frame, 0.7, tint BGR(80,40,20), 0.3)
   ctx.fillStyle = "rgba(20, 40, 80, 0.3)";
   ctx.fillRect(0, 0, w, h);
 
-  for (let i = 0; i < 15; i++) {
+  const scale = h / 720;
+  rainSpawn += 15 * dt;
+  while (rainSpawn >= 1) {
+    rainSpawn -= 1;
+    if (rainDrops.length >= 300) continue;
     rainDrops.push({
       x: Math.random() * w,
       y: randInt(-Math.floor(h / 4), 0),
-      speed: randInt(18, 35),
-      len: randInt(15, 32),
+      speed: randInt(18, 35) * scale,
+      len: Math.max(10, randInt(15, 32) * scale),
     });
   }
 
@@ -116,8 +122,8 @@ function effectRain(ctx, w, h) {
   ctx.lineWidth = 2;
   ctx.beginPath();
   for (const d of rainDrops) {
-    d.y += d.speed;
-    d.x -= 3;
+    d.y += d.speed * dt;
+    d.x -= 3 * dt;
     ctx.moveTo(d.x, d.y);
     ctx.lineTo(d.x + 3, d.y + d.len);
   }
@@ -154,16 +160,20 @@ const HEART_COLORS = [
   "rgb(255, 130, 200)", // BGR(200,130,255)
 ];
 
-function effectLove(ctx, w, h, t) {
+function effectLove(ctx, w, h, t, dt) {
   ctx.fillStyle = "rgba(255, 60, 120, 0.15)"; // BGR(120,60,255)
   ctx.fillRect(0, 0, w, h);
 
-  for (let i = 0; i < 2; i++) {
+  const scale = h / 720;
+  loveSpawn += 2 * dt;
+  while (loveSpawn >= 1) {
+    loveSpawn -= 1;
+    if (hearts.length >= 200) continue;
     hearts.push({
       x: Math.random() * w,
       y: h + 30,
-      size: randInt(18, 50),
-      speed: 2.5 + Math.random() * 3.5,
+      size: Math.max(10, Math.round(randInt(18, 50) * scale)),
+      speed: (3.2 + Math.random() * 3.2) * scale,
       phase: Math.random() * 6.28,
       color: HEART_COLORS[(Math.random() * HEART_COLORS.length) | 0],
     });
@@ -172,8 +182,8 @@ function effectLove(ctx, w, h, t) {
   ctx.save();
   ctx.globalAlpha = 0.8; // addWeighted(layer, 0.8, frame, 0.2)
   for (const ht of hearts) {
-    ht.y -= ht.speed;
-    const sway = Math.sin(t * 3 + ht.phase) * 20;
+    ht.y -= ht.speed * dt;
+    const sway = Math.sin(t * 3 + ht.phase) * 20 * scale;
     heartPath(ctx, ht.x + sway, ht.y, ht.size);
     ctx.fillStyle = ht.color;
     ctx.fill();
@@ -382,13 +392,16 @@ const startBtn = document.getElementById("startBtn");
 const startHint = document.getElementById("startHint");
 const statusEl = document.getElementById("status");
 const fpsEl = document.getElementById("fps");
+const stopBtn = document.getElementById("stopBtn");
 
 let landmarker = null;
 let modelPromise = null;
+let stream = null;
 let running = false;
 let rafId = 0;
 let lastVideoTime = -1;
 let lastResult = { landmarks: [] };
+let prevFrameMs = 0;
 let frameTimes = [];
 const history = [];
 const HISTORY_MAX = 6;
@@ -438,7 +451,7 @@ async function startCamera() {
       throw new Error("Browser ini tidak mendukung akses kamera (getUserMedia).");
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({
+    stream = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: "user",
         width: { ideal: 1280 },
@@ -466,13 +479,23 @@ async function startCamera() {
     await ensureModel();
 
     startScreen.classList.add("hidden");
+    stage.classList.add("is-live");
+    stopBtn.hidden = false;
     running = true;
     lastVideoTime = -1;
+    prevFrameMs = 0;
     frameTimes = [];
     setStatus("Kamera aktif");
     rafId = requestAnimationFrame(loop);
   } catch (err) {
     console.error(err);
+    if (stream) {
+      for (const track of stream.getTracks()) track.stop();
+      stream = null;
+    }
+    video.srcObject = null;
+    stage.classList.remove("is-live");
+    stopBtn.hidden = true;
     startBtn.disabled = false;
     const msg =
       err?.name === "NotAllowedError"
@@ -485,8 +508,48 @@ async function startCamera() {
   }
 }
 
+function stopCamera() {
+  running = false;
+  cancelAnimationFrame(rafId);
+  rafId = 0;
+
+  if (stream) {
+    for (const track of stream.getTracks()) track.stop();
+    stream = null;
+  }
+  video.pause();
+  video.srcObject = null;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  hearts.length = 0;
+  rainDrops.length = 0;
+  rainSpawn = 0;
+  loveSpawn = 0;
+  history.length = 0;
+  frameTimes = [];
+  lastResult = { landmarks: [] };
+  lastVideoTime = -1;
+  prevFrameMs = 0;
+  fpsEl.textContent = "— fps";
+
+  stage.classList.remove("is-live");
+  stage.style.aspectRatio = "";
+  document.documentElement.style.setProperty("--stage-ar", "1.7778");
+  stopBtn.hidden = true;
+
+  startScreen.classList.remove("hidden");
+  startBtn.disabled = false;
+  startHint.textContent = "";
+  setStatus("Kamera nonaktif");
+}
+
 function loop(nowMs) {
   if (!running) return;
+
+  const rawDt = prevFrameMs ? nowMs - prevFrameMs : 1000 / 60;
+  prevFrameMs = nowMs;
+  // Normalisasi ke 60 fps, dibatasi agar tidak meloncat setelah tab disembunyikan.
+  const dt = Math.min(Math.max(rawDt / (1000 / 60), 0.25), 3);
 
   // 1. Deteksi
   if (video.readyState >= 2) {
@@ -525,12 +588,14 @@ function loop(nowMs) {
   // 3. Gambar
   ctx.clearRect(0, 0, w, h);
 
-  if (stable === "rain") effectRain(ctx, w, h);
-  else if (stable === "love") effectLove(ctx, w, h, t);
+  if (stable === "rain") effectRain(ctx, w, h, dt);
+  else if (stable === "love") effectLove(ctx, w, h, t, dt);
   else if (stable === "disco") effectDisco(ctx, w, h, t);
   else {
     rainDrops.length = 0;
     hearts.length = 0;
+    rainSpawn = 0;
+    loveSpawn = 0;
   }
 
   for (const lm of hands) drawHand(ctx, lm, w, h);
@@ -548,6 +613,7 @@ function loop(nowMs) {
 }
 
 startBtn.addEventListener("click", startCamera);
+stopBtn.addEventListener("click", stopCamera);
 
 // Preload model di latar belakang supaya klik "Mulai" terasa cepat.
 ensureModel().catch((err) => {
@@ -561,6 +627,7 @@ document.addEventListener("visibilitychange", () => {
     cancelAnimationFrame(rafId);
   } else if (running) {
     lastVideoTime = -1;
+    prevFrameMs = 0;
     rafId = requestAnimationFrame(loop);
   }
 });

@@ -25,8 +25,13 @@
         <canvas id="overlay"></canvas>
 
         <div class="hud" id="hud">
-          <span class="pill" id="fps">— fps</span>
-          <span class="pill" id="status">Menyiapkan…</span>
+          <div class="hud-group">
+            <span class="pill" id="fps">— fps</span>
+            <span class="pill" id="status">Menyiapkan…</span>
+          </div>
+          <button class="pill stop" id="stopBtn" type="button" hidden>
+            <span class="stop-icon" aria-hidden="true"></span>Matikan
+          </button>
         </div>
 
         <div class="start-screen" id="startScreen">
