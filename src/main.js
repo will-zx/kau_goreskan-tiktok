@@ -156,8 +156,9 @@ function effectRain(ctx, w, h, t, dt) {
   const eased = 1 - (1 - progress) ** 3;
 
   cloud.curTop = cloud.restTop + cloud.startOffset * (1 - eased);
-  // Badan awan yang solid berakhir di ~85% tinggi gambar; sisa bawahnya fade.
-  cloud.curBottom = cloud.curTop + cloud.ch * 0.85;
+  // Emitter berada dekat tepi bawah aset agar tidak ada celah visual
+  // antara awan dan garis hujan, terutama pada skala mobile.
+  cloud.curBottom = cloud.curTop + cloud.ch * 0.92;
 
   // tint: addWeighted(frame, 0.7, tint BGR(80,40,20), 0.3)
   ctx.fillStyle = "rgba(20, 40, 80, 0.3)";

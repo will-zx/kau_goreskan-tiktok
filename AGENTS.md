@@ -29,6 +29,18 @@ npm run build
 git diff --check
 ```
 
+## Aturan Commit dan Push
+
+Setiap perbaikan yang selesai dan lolos validasi harus langsung:
+
+1. dibuatkan commit dengan pesan yang jelas;
+2. di-push ke `origin/main`;
+3. diverifikasi dengan `git status` dan `git log -1`.
+
+Jangan meninggalkan perbaikan yang sudah selesai sebagai working tree
+uncommitted, kecuali pengguna secara eksplisit meminta untuk tidak commit atau
+tidak push.
+
 ## Panduan Implementasi
 
 - Gunakan delta waktu berbasis detik untuk semua animasi agar kecepatannya sama
