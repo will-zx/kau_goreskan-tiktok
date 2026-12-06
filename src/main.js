@@ -164,6 +164,13 @@ function effectRain(ctx, w, h, t, dt) {
   ctx.fillRect(0, 0, w, h);
 
   const scale = h / 720;
+  for (const d of rainDrops) {
+    d.y += d.speed * dt;
+    d.x -= 0.4 * 60 * dt;
+  }
+
+  // Spawn setelah update supaya drop baru langsung terlihat menyentuh
+  // dasar awan, bukan sudah bergeser satu langkah saat pertama digambar.
   rainSpawn += 15 * 60 * dt;
   while (rainSpawn >= 1) {
     rainSpawn -= 1;
@@ -174,8 +181,6 @@ function effectRain(ctx, w, h, t, dt) {
   ctx.lineWidth = 2;
   ctx.beginPath();
   for (const d of rainDrops) {
-    d.y += d.speed * dt;
-    d.x -= 0.4 * 60 * dt;
     ctx.moveTo(d.x, d.y);
     ctx.lineTo(d.x + 3, d.y + d.len);
   }
