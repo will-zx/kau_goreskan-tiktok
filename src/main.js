@@ -98,9 +98,67 @@ function detectGesture(hands, w, h) {
 const rainDrops = [];
 const hearts = [];
 let rainSpawn = 0;
+
+let cloud = null;
+let cloudStartT = 0;
+const CLOUD_DROP_SECONDS = 0.35;
+
+// Awan dari aset gambar (bukan digambar ulang), dipentangkan selebar layar.
+const cloudImage = new Image();
+cloudImage.decoding = "async";
+cloudImage.src = "/effects/cloud.png";
+cloudImage.onerror = () => console.warn("Gagal memuat /effects/cloud.png");
+
 let loveSpawn = 0;
 
-function effectRain(ctx, w, h, dt) {
+function initCloud(w, h, t) {
+  const cw = w * 1.04;
+  const ch = Math.min(h * 0.2, w * 0.16);
+  const restTop = -ch * 0.03;
+
+  cloud = {
+    cx: w / 2,
+    cw,
+    ch,
+    restTop,
+    curTop: restTop,
+    curBottom: restTop + ch * 0.96,
+    // Mulai sepenuhnya di atas layar, lalu turun cepat saat hujan muncul.
+    startOffset: -(restTop + ch),
+  };
+  cloudStartT = t;
+}
+
+function drawCloud(ctx, c) {
+  if (!cloudImage.complete || !cloudImage.naturalWidth) return;
+
+  ctx.save();
+  ctx.globalAlpha = 0.97;
+  ctx.drawImage(cloudImage, c.cx - c.cw / 2, c.curTop, c.cw, c.ch);
+  ctx.restore();
+}
+
+function spawnRainDrop(w, h, scale) {
+  if (!cloud || cloud.curBottom <= 0 || rainDrops.length >= 300) return;
+
+  rainDrops.push({
+    x: w * 0.02 + Math.random() * w * 0.96,
+    y: cloud.curBottom + Math.random() * 4 * scale,
+    speed: randInt(18, 35) * scale,
+    len: Math.max(10, randInt(15, 32) * scale),
+  });
+}
+
+function effectRain(ctx, w, h, t, dt) {
+  if (!cloud) initCloud(w, h, t);
+
+  const progress = Math.min(1, (t - cloudStartT) / CLOUD_DROP_SECONDS);
+  const eased = 1 - (1 - progress) ** 3;
+
+  cloud.curTop = cloud.restTop + cloud.startOffset * (1 - eased);
+  // Badan awan yang solid berakhir di ~85% tinggi gambar; sisa bawahnya fade.
+  cloud.curBottom = cloud.curTop + cloud.ch * 0.85;
+
   // tint: addWeighted(frame, 0.7, tint BGR(80,40,20), 0.3)
   ctx.fillStyle = "rgba(20, 40, 80, 0.3)";
   ctx.fillRect(0, 0, w, h);
@@ -109,13 +167,7 @@ function effectRain(ctx, w, h, dt) {
   rainSpawn += 15 * dt;
   while (rainSpawn >= 1) {
     rainSpawn -= 1;
-    if (rainDrops.length >= 300) continue;
-    rainDrops.push({
-      x: Math.random() * w,
-      y: randInt(-Math.floor(h / 4), 0),
-      speed: randInt(18, 35) * scale,
-      len: Math.max(10, randInt(15, 32) * scale),
-    });
+    spawnRainDrop(w, h, scale);
   }
 
   ctx.strokeStyle = "rgb(160, 210, 255)"; // BGR(255,210,160)
@@ -123,11 +175,14 @@ function effectRain(ctx, w, h, dt) {
   ctx.beginPath();
   for (const d of rainDrops) {
     d.y += d.speed * dt;
-    d.x -= 3 * dt;
+    d.x -= 0.4 * dt;
     ctx.moveTo(d.x, d.y);
     ctx.lineTo(d.x + 3, d.y + d.len);
   }
   ctx.stroke();
+
+  // Awan digambar setelah hujan: titik keluar drop tertutup badan awan.
+  drawCloud(ctx, cloud);
 
   for (let i = rainDrops.length - 1; i >= 0; i--) {
     if (rainDrops[i].y >= h + 40) rainDrops.splice(i, 1);
@@ -428,6 +483,8 @@ function stopCamera() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   hearts.length = 0;
   rainDrops.length = 0;
+  cloud = null;
+  cloudStartT = 0;
   rainSpawn = 0;
   loveSpawn = 0;
   history.length = 0;
@@ -493,15 +550,23 @@ function loop(nowMs) {
   // 3. Gambar
   ctx.clearRect(0, 0, w, h);
 
-  if (stable === "rain") effectRain(ctx, w, h, dt);
-  else if (stable === "love") effectLove(ctx, w, h, t, dt);
-  else if (stable === "disco") effectDisco(ctx, w, h, t);
-  else {
+  if (stable === "rain") {
+    effectRain(ctx, w, h, t, dt);
+  } else {
     rainDrops.length = 0;
-    hearts.length = 0;
+    cloud = null;
+    cloudStartT = 0;
     rainSpawn = 0;
+  }
+
+  if (stable === "love") {
+    effectLove(ctx, w, h, t, dt);
+  } else {
+    hearts.length = 0;
     loveSpawn = 0;
   }
+
+  if (stable === "disco") effectDisco(ctx, w, h, t);
 
   for (const lm of hands) drawHand(ctx, lm, w, h);
 
